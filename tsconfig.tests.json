@@ -13,6 +13,14 @@
     "incremental": false
   },
   "include": [
+    "src/lib/ado/picker-allowlist.ts",
+    "src/lib/ado/picker-config.ts",
+    "src/lib/ado/picker-errors.ts",
+    "src/lib/ado/picker-mcp-client.ts",
+    "src/lib/ado/picker-parsers.ts",
+    "src/lib/ado/picker-request.ts",
+    "src/lib/ado/picker-service.ts",
+    "src/types/picker.ts",
     "src/lib/ai/agent-instructions.ts",
     "src/lib/ai/functional-draft.ts",
     "src/lib/ai/mcp-config.ts",
