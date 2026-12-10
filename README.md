@@ -1,4 +1,4 @@
-﻿# DevOps Testing Assistant
+# DevOps Testing Assistant
 
 A Next.js chat assistant for Azure DevOps testing work (work items, repositories, pipelines, Test Plans and results), powered by the GitHub Copilot SDK and the official Azure DevOps MCP server.
 
@@ -42,6 +42,13 @@ See `.env.example`. It contains placeholders only; never commit real values.
 | `COPILOT_DATA_DIR` | Optional private directory for SDK runtime data |
 | `ADO_PICKER_SIGN_IN_TIMEOUT_SECONDS` | Picker: required integer 10–1800; time allowed for interactive sign-in and each read |
 | `ADO_PICKER_MAX_CASES_PER_SUITE` | Picker: required integer 1–10000; cases loaded per suite before truncation |
+| `D365_BASE_URL` | D365 runs: required https address of the Dynamics 365 app |
+| `D365_BROWSER_PROFILE_DIR` | D365 runs: required absolute path of a dedicated Edge profile folder |
+| `D365_RESULTS_DIR` | D365 runs: required absolute path for results and screenshots; separate from the profile |
+| `D365_SIGN_IN_TIMEOUT_SECONDS` | D365 runs: required integer 10–1800 |
+| `D365_ACTION_TIMEOUT_SECONDS` | D365 runs: required integer 1–300 |
+| `D365_GENERATION_TIMEOUT_SECONDS` | D365 runs: required integer 10–600; per test case |
+| `D365_MAX_CASES_PER_RUN` | D365 runs: required integer 1–200 |
 | `NODE_ENV` | Framework environment |
 
 The Azure DevOps MCP server (`@azure-devops/mcp`) is an exact-pinned dependency in `package.json` and `package-lock.json`. The app launches the installed copy from `node_modules` with the current Node.js binary; nothing is downloaded at runtime. Upgrade it deliberately and re-validate.
@@ -54,11 +61,13 @@ app/                  # Next.js App Router pages and API routes
   api/chat/approval/  # write-approval endpoint
   api/health/         # health endpoint
   api/picker/         # read-only test case picker endpoint
+  api/d365/           # D365 script generation and local run endpoints
 .github/workflows/    # credential-free CI checks
 src/components/       # chat shell and message/approval/draft cards
 src/lib/              # browser stream client, message reducer, entry points, prompts
 src/lib/ai/           # Copilot SDK client/session, MCP config, approvals, queue
 src/lib/ado/          # read-only test case picker MCP client, allowlist, parsers
+src/lib/d365/         # D365 script schema, generation, runner and Edge driver
 src/lib/http/         # request guards (origin, body, cookie) and SSE encoding
 src/types/            # shared types
 tests/                # offline node:test coverage
@@ -92,9 +101,24 @@ Approval cards send a one-time approve or deny to `/api/chat/approval`; cards th
 - Sign-in: the picker process always uses interactive sign-in; a Microsoft sign-in window may open on the first request. No credentials are stored by the app. The identity belongs to the server process, so every user of one running app shares it. Any project that identity can access is listed.
 - Limits: suite case lists stop at `ADO_PICKER_MAX_CASES_PER_SUITE` and the UI shows a truncation warning. Step details are requested in chunks of 200.
 - Steps: shared steps and parameters are flagged but not expanded. Cases whose steps cannot be parsed are shown with an error and excluded from the selection.
-- The selection is kept in browser memory only; nothing is executed yet.
+- The selection is kept in browser memory only. Running it is a separate, reviewed step (see below).
 
 Offline tests drive the picker client against a local fake MCP server (`tests/fixtures/fake-ado-mcp-server.mjs`) and never start the real Azure DevOps server. Live use against a real organization has not been verified and needs separate approval.
+
+## Dynamics 365 script runs
+
+After picking test cases, "Script and run in Dynamics 365" opens a dialog that generates, reviews and runs browser scripts locally in Microsoft Edge. All `D365_*` settings are required; missing or invalid values return 503 `not_configured`.
+
+- Generation (`POST /api/d365/scripts`, JSON `{ cases }`, body limit 256 KB, same origin): each case's title and steps are sent to Copilot (an external service) in a separate tool-less SDK session with a strict response schema. Invalid or missing output is reported per case; no placeholder script is made.
+- Scripts are data, not code: each action is one of `navigate`, `click`, `fill`, `select`, `press`, `expectVisible`, `expectText`, with a target found by ARIA role (allowlist), label, exact text or placeholder. A fixed interpreter maps each action to one browser operation; nothing generated is evaluated. `navigate` only accepts relative paths on the configured app origin and `press` only a short key allowlist.
+- Review: every action can be edited or removed, cases can be excluded, and the run button stays disabled until the reviewer ticks the approval box. Any edit clears the approval. The server rejects run requests without `approved: true` and re-validates every script.
+- Run (`POST /api/d365/run`, server-sent events, body limit 512 KB): only accepted from loopback (`localhost`, `127.0.0.1`, `[::1]`) without proxy headers, one run at a time (409 otherwise). It opens Edge (installed `msedge` channel, `playwright-core`; no browser download) with the dedicated persistent profile, waits up to the sign-in timeout for the user to sign in interactively, then runs the cases in order. A case stops at its first failing action and a failure screenshot is saved. Cancel closes the browser.
+- Files: scripts are written to a private temporary folder for the run, executed from there and always deleted afterwards. `results.json` (outcomes and errors, not the scripts) and screenshots stay in `D365_RESULTS_DIR/<run id>`.
+- Profile: use a folder created only for this app, not your everyday Edge profile. Edge cannot open a profile that is already in use. The profile keeps the D365 sign-in cookies on this computer; delete the folder to sign out.
+- Not recorded in Azure DevOps: the pinned `@azure-devops/mcp` 2.11.1 has no tool that creates test runs or records results, so results stay local. Recording them needs a separate, approved integration.
+- Shared steps and parameters are not expanded; generated selectors are best guesses and usually need reviewer edits for real D365 forms.
+
+Offline tests cover validation, generation with a fake session and the runner with a fake browser driver. Live generation, the real Edge driver against Dynamics 365 and sign-in have not been verified.
 
 ## Verification checklist
 
@@ -124,4 +148,5 @@ The live integration checklist is not exercised by CI. Do not copy production cr
 - Passing build checks does not verify Copilot or Azure DevOps authentication or any live integration. A real read-only Azure DevOps request is needed to confirm access.
 - The owner cookie partitions a conversation; it is not user authentication. Sessions, request queues and pending approvals are held in memory in a single server process and are not shared across instances.
 - The `source` marker reflects tool execution, not validation of every fact in a response.
+- D365 runs drive a real browser with the signed-in user's permissions; only approve scripts you have reviewed and use a non-production environment.
 - Read-only auto-approval relies on the Azure DevOps MCP server's `readOnly` metadata. This is not a substitute for authorization or audit controls.
