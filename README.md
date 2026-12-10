@@ -27,8 +27,9 @@ npm run dev
 | `start` | `next start` |
 | `lint` | `next lint` |
 | `typecheck` | `tsc --noEmit` |
+| `test` | Compile the tested TypeScript modules and run the offline `node:test` suite |
 
-No automated test framework is configured yet.
+The tests use Node's built-in test runner and the existing TypeScript compiler; no additional test dependency is required. Test output is written to the ignored `.test-build/` directory. CI runs typecheck, lint, tests and build on the supported Node.js lines without Copilot or Azure DevOps credentials.
 
 ## Environment
 
@@ -50,11 +51,13 @@ app/                  # Next.js App Router pages and API routes
   api/chat/           # chat SSE endpoint
   api/chat/approval/  # write-approval endpoint
   api/health/         # health endpoint
+.github/workflows/    # credential-free CI checks
 src/components/       # chat shell and message/approval/draft cards
 src/lib/              # browser stream client, message reducer, entry points, prompts
 src/lib/ai/           # Copilot SDK client/session, MCP config, approvals, queue
 src/lib/http/         # request guards (origin, body, cookie) and SSE encoding
 src/types/            # shared types
+tests/                # offline node:test coverage
 ```
 
 ## API
@@ -77,8 +80,32 @@ The home page is a client-side chat shell with a collapsible sidebar (a drawer b
 
 Approval cards send a one-time approve or deny to `/api/chat/approval`; cards that are no longer pending when a response ends are shown as inactive. Functional draft cards start with every case selected and support select/deselect, editing the first case title, rejecting the draft (local only) and creating the selected cases, which sends a new prompt with each case's title, story, priority, preconditions, steps and expected result and asks for the target Test Plan and Test Suite. The approval in the UI is not proof that Azure DevOps was changed; check the assistant's reported result.
 
+## Verification checklist
+
+Run the local offline checks:
+
+```bash
+npm ci
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
+
+These checks do not authenticate to Copilot or Azure DevOps and do not verify a deployment. The following integration checks require an explicitly configured local account and a disposable Azure DevOps project:
+
+- [ ] Chat/SSE: valid requests stream status, text and `done`; invalid IDs, oversized bodies and disallowed origins fail clearly.
+- [ ] Cancellation: abort an in-flight turn and verify late events do not change the conversation.
+- [ ] Session isolation: distinct owner/conversation pairs do not share pending approvals; concurrent turns for one key serialize; restart uses a fresh conversation.
+- [ ] Permissions: read-only operations need no write prompt; mutation requests wait for approval and are denied unless approved; stale, reused and cross-owner request IDs fail.
+- [ ] Functional cases: invalid schema fields, priorities and limits fail; drafting does not write to Azure DevOps; selected-case creation requires a separate approval and a successful MCP result.
+- [ ] Truthfulness: authentication failures, timeouts, MCP errors and empty tool catalogs remain visible; health status is not presented as proof of Azure DevOps access; no sample data is represented as a real run.
+
+The live integration checklist is not exercised by CI. Do not copy production credentials or real organization, project, work-item or test data into CI.
+
 ## Limitations
 
 - Passing build checks does not verify Copilot or Azure DevOps authentication or any live integration. A real read-only Azure DevOps request is needed to confirm access.
-- Sessions, request queues and pending approvals are held in memory in a single server process; they are not shared across instances.
+- The owner cookie partitions a conversation; it is not user authentication. Sessions, request queues and pending approvals are held in memory in a single server process and are not shared across instances.
 - The `source` marker reflects tool execution, not validation of every fact in a response.
+- Read-only auto-approval relies on the Azure DevOps MCP server's `readOnly` metadata. This is not a substitute for authorization or audit controls.
