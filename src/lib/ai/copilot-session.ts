@@ -9,6 +9,12 @@ import type { ChatStreamEvent } from "../../types/chat-stream";
 import { AGENT_INSTRUCTIONS } from "./agent-instructions";
 import { getCopilotClient } from "./copilot-client";
 import {
+  FUNCTIONAL_RESPONSE_SCHEMA,
+  FunctionalDraftError,
+  isFunctionalDraftRequest,
+  parseFunctionalDraft,
+} from "./functional-draft";
+import {
   ADO_MCP_SERVER_NAME,
   ConfigurationError,
   buildAdoMcpServerConfig,
@@ -36,6 +42,9 @@ interface ActiveTurn {
   conversationId: string;
   signal: AbortSignal;
   emit: (event: ChatStreamEvent) => void;
+  /** Functional turns buffer the structured reply instead of streaming raw JSON. */
+  functional: boolean;
+  lastRootMessage: string | null;
   streamedMessageIds: Set<string>;
   adoToolCallIds: Set<string>;
   adoToolSucceeded: boolean;
@@ -133,13 +142,17 @@ function handleSessionEvent(entry: SessionEntry, event: SessionEvent): void {
 
   switch (event.type) {
     case "assistant.message_delta": {
-      if (event.data.parentToolCallId || !event.data.deltaContent) return;
+      if (event.data.parentToolCallId || !event.data.deltaContent || turn.functional) return;
       turn.streamedMessageIds.add(event.data.messageId);
       safeEmit(turn, { type: "text", text: event.data.deltaContent });
       return;
     }
     case "assistant.message": {
       if (event.data.parentToolCallId) return;
+      if (turn.functional) {
+        if (event.data.content) turn.lastRootMessage = event.data.content;
+        return;
+      }
       if (!turn.streamedMessageIds.has(event.data.messageId) && event.data.content) {
         safeEmit(turn, { type: "text", text: event.data.content });
       }
@@ -310,6 +323,8 @@ async function runTurn(input: ChatTurnInput, sessionId: string): Promise<void> {
     conversationId: input.conversationId,
     signal: input.signal,
     emit: input.emit,
+    functional: isFunctionalDraftRequest(input.message),
+    lastRootMessage: null,
     streamedMessageIds: new Set(),
     adoToolCallIds: new Set(),
     adoToolSucceeded: false,
@@ -330,8 +345,11 @@ async function runTurn(input: ChatTurnInput, sessionId: string): Promise<void> {
   entry.activeTurn = turn;
   input.signal.addEventListener("abort", onAbort, { once: true });
   try {
-    input.emit({ type: "status", status: "Thinking…" });
-    await entry.session.send({ prompt: input.message });
+    input.emit({ type: "status", status: turn.functional ? "Drafting test cases…" : "Thinking…" });
+    await entry.session.send({
+      prompt: input.message,
+      ...(turn.functional ? { responseSchema: FUNCTIONAL_RESPONSE_SCHEMA } : {}),
+    });
     await done;
   } catch (error) {
     if (!(error instanceof UserFacingError)) {
@@ -346,8 +364,28 @@ async function runTurn(input: ChatTurnInput, sessionId: string): Promise<void> {
     }
   }
 
-  if (!input.signal.aborted) {
-    input.emit({ type: "source", source: turn.adoToolSucceeded ? "azure-devops" : "assistant" });
+  if (input.signal.aborted) return;
+  if (turn.functional) {
+    emitFunctionalDraft(turn);
+  }
+  input.emit({ type: "source", source: turn.adoToolSucceeded ? "azure-devops" : "assistant" });
+}
+
+function emitFunctionalDraft(turn: ActiveTurn): void {
+  if (!turn.lastRootMessage) {
+    throw new UserFacingError("The assistant did not return a test case draft. No test cases were created. Please try again.");
+  }
+  try {
+    const draft = parseFunctionalDraft(turn.lastRootMessage);
+    turn.emit({ type: "functional", ...draft });
+  } catch (error) {
+    if (error instanceof FunctionalDraftError) {
+      console.error("[copilot-session] invalid functional draft:", error.message);
+      throw new UserFacingError(
+        `The assistant returned an invalid test case draft (${error.message}) No test cases were created. Please try again.`,
+      );
+    }
+    throw error;
   }
 }
 
