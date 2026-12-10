@@ -2,7 +2,7 @@
 
 A Next.js chat assistant for Azure DevOps testing work (work items, repositories, pipelines, Test Plans and results), powered by the GitHub Copilot SDK and the official Azure DevOps MCP server.
 
-> **Status:** Phase 2 scaffold only. Backend routes, assistant instructions and UI features are not implemented yet.
+> **Status:** Backend API contract implemented (Phase 3). Assistant instructions, functional draft schema and the chat UI are not implemented yet.
 
 ## Requirements
 
@@ -47,14 +47,29 @@ The Azure DevOps MCP server is launched via `npx @azure-devops/mcp@latest`. This
 
 ```text
 app/                  # Next.js App Router pages and API routes
-  api/chat/           # chat SSE endpoint (planned)
-  api/chat/approval/  # write-approval endpoint (planned)
-  api/health/         # health endpoint (planned)
+  api/chat/           # chat SSE endpoint
+  api/chat/approval/  # write-approval endpoint
+  api/health/         # health endpoint
 src/components/       # UI components (planned)
-src/lib/ai/           # Copilot SDK and MCP configuration (planned)
-src/types/            # shared types (planned)
+src/lib/ai/           # Copilot SDK client/session, MCP config, approvals, queue
+src/lib/http/         # request guards (origin, body, cookie) and SSE encoding
+src/types/            # shared types
 ```
+
+## API
+
+| Endpoint | Request | Behavior |
+|---|---|---|
+| `POST /api/chat` | JSON `{ conversationId, message }` | Server-sent events. `conversationId`: 16–80 letters, digits or hyphens; trimmed `message`: 1–6000 characters; body limit 16,384 bytes. Same-origin only (loopback allowed outside production). Sets an HttpOnly, SameSite=Lax, `Path=/`, one-year owner cookie (`Secure` in production). Requests for the same conversation run one at a time. |
+| `POST /api/chat/approval` | JSON `{ conversationId, requestId, approved }` | `{ ok: true }` when a pending approval is resolved. Requires same origin and the owner cookie (403 otherwise); body limit 4,096 bytes; unknown, expired, reused or mismatched requests return 409. |
+| `GET /api/health` | — | Reports whether the Copilot SDK started, whether Copilot is signed in and whether Azure DevOps settings are valid. Returns 503 if the SDK fails. It does not contact or prove access to Azure DevOps. |
+
+Stream events are `data: <JSON>` frames: `text`, `status`, `confirmation` (`requestId`, `toolTitle`, `description`, optional `details`), `source` (`azure-devops` after a successful Azure DevOps tool call, otherwise `assistant`), `error` and a final `done`. Invalid requests fail with JSON `{ ok: false, error }` and a 4xx status before streaming starts.
+
+Permissions: only Azure DevOps MCP tools are enabled. Tools the server marks read-only are approved automatically, once per call. Every other Azure DevOps tool call emits a `confirmation` and waits for an explicit decision; it is denied on timeout (10 minutes), cancel or disconnect. All other permission kinds are rejected.
 
 ## Limitations
 
-Passing build checks does not verify Copilot or Azure DevOps authentication or any live integration.
+- Passing build checks does not verify Copilot or Azure DevOps authentication or any live integration. A real read-only Azure DevOps request is needed to confirm access.
+- Sessions, request queues and pending approvals are held in memory in a single server process; they are not shared across instances.
+- The `source` marker reflects tool execution, not validation of every fact in a response.
