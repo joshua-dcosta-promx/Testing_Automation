@@ -6,6 +6,7 @@ import type {
   SessionEvent,
 } from "@github/copilot-sdk";
 import type { ChatStreamEvent } from "../../types/chat-stream";
+import { AGENT_INSTRUCTIONS } from "./agent-instructions";
 import { getCopilotClient } from "./copilot-client";
 import {
   ADO_MCP_SERVER_NAME,
@@ -185,6 +186,7 @@ async function openSession(sessionId: string): Promise<SessionEntry> {
   const config: ResumeSessionConfig = {
     mcpServers: { [ADO_MCP_SERVER_NAME]: buildAdoMcpServerConfig(settings) },
     availableTools: [`mcp:${ADO_MCP_SERVER_NAME}`],
+    systemMessage: { mode: "append", content: AGENT_INSTRUCTIONS },
     streaming: true,
     onPermissionRequest: createPermissionHandler(entryRef),
   };
