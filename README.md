@@ -2,7 +2,7 @@
 
 A Next.js chat assistant for Azure DevOps testing work (work items, repositories, pipelines, Test Plans and results), powered by the GitHub Copilot SDK and the official Azure DevOps MCP server.
 
-> **Status:** Backend API contract implemented (Phase 3). Assistant instructions, functional draft schema and the chat UI are not implemented yet.
+> **Status:** Backend API, assistant instructions and functional test case drafting implemented (Phases 3-4). The chat UI is not implemented yet.
 
 ## Requirements
 
@@ -64,9 +64,11 @@ src/types/            # shared types
 | `POST /api/chat/approval` | JSON `{ conversationId, requestId, approved }` | `{ ok: true }` when a pending approval is resolved. Requires same origin and the owner cookie (403 otherwise); body limit 4,096 bytes; unknown, expired, reused or mismatched requests return 409. |
 | `GET /api/health` | — | Reports whether the Copilot SDK started, whether Copilot is signed in and whether Azure DevOps settings are valid. Returns 503 if the SDK fails. It does not contact or prove access to Azure DevOps. |
 
-Stream events are `data: <JSON>` frames: `text`, `status`, `confirmation` (`requestId`, `toolTitle`, `description`, optional `details`), `source` (`azure-devops` after a successful Azure DevOps tool call, otherwise `assistant`), `error` and a final `done`. Invalid requests fail with JSON `{ ok: false, error }` and a 4xx status before streaming starts.
+Stream events are `data: <JSON>` frames: `text`, `status`, `confirmation` (`requestId`, `toolTitle`, `description`, optional `details`), `functional` (`answer`, `storyIds`, `cases`), `source` (`azure-devops` after a successful Azure DevOps tool call, otherwise `assistant`), `error` and a final `done`. Invalid requests fail with JSON `{ ok: false, error }` and a 4xx status before streaming starts.
 
 Permissions: only Azure DevOps MCP tools are enabled. Tools the server marks read-only are approved automatically, once per call. Every other Azure DevOps tool call emits a `confirmation` and waits for an explicit decision; it is denied on timeout (10 minutes), cancel or disconnect. All other permission kinds are rejected.
+
+Functional drafts: prompts that ask for functional tests or to generate, draft, create or design test cases request structured output `{ answer, testCases }`. The server validates it (answer up to 8000 characters; up to 30 cases; title up to 300; preconditions and expected result up to 1000; 1-20 steps of up to 1000 each; integer priority 1-4; story reference up to 100) and rejects malformed output with an `error` event. Valid cases get UUIDs and status `pending`; `expectedResults` becomes `expected` and story references are deduplicated into `storyIds`. A draft is never written to Azure DevOps; creating cases is a separate request that needs write approval.
 
 ## Limitations
 
