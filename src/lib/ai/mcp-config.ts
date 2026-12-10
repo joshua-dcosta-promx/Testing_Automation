@@ -68,6 +68,18 @@ export function resolveAdoMcpEntry(projectRoot: string = process.cwd()): string 
   return entry;
 }
 
+/** Domains for the read-only test-case picker server; a subset of the chat domains. */
+export const ADO_PICKER_MCP_DOMAINS = ["core", "work-items", "test-plans"] as const;
+
+export function buildAdoMcpArgs(
+  entry: string,
+  organization: string,
+  domains: readonly string[],
+  authentication: AdoAuthenticationMode,
+): string[] {
+  return [entry, organization, "--domains", ...domains, "--authentication", authentication];
+}
+
 export function buildAdoMcpServerConfig(
   settings: AdoMcpSettings,
   entry: string = resolveAdoMcpEntry(),
@@ -75,14 +87,7 @@ export function buildAdoMcpServerConfig(
   return {
     type: "stdio",
     command: process.execPath,
-    args: [
-      entry,
-      settings.organization,
-      "--domains",
-      ...ADO_MCP_DOMAINS,
-      "--authentication",
-      settings.authentication,
-    ],
+    args: buildAdoMcpArgs(entry, settings.organization, ADO_MCP_DOMAINS, settings.authentication),
     tools: ["*"],
   };
 }
