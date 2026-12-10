@@ -15,7 +15,7 @@ export interface PickerSettings {
 
 type Env = Record<string, string | undefined>;
 
-function readRequiredInteger(env: Env, name: string, range: { min: number; max: number }, unit: string): number {
+export function readRequiredInteger(env: Env, name: string, range: { min: number; max: number }, unit: string): number {
   const raw = env[name]?.trim() ?? "";
   if (!raw) {
     throw new ConfigurationError(
