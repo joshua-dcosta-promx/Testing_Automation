@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@azure-devops/mcp": "2.11.1",
     "@github/copilot-sdk": "^1.0.34",
     "lucide-react": "^0.468.0",
     "next": "^15.2.4",
