@@ -2,7 +2,7 @@
 
 A Next.js chat assistant for Azure DevOps testing work (work items, repositories, pipelines, Test Plans and results), powered by the GitHub Copilot SDK and the official Azure DevOps MCP server.
 
-> **Status:** Backend API, assistant instructions and functional test case drafting implemented (Phases 3-4). The chat UI is not implemented yet.
+> **Status:** Backend API, assistant instructions, functional test case drafting and the live chat UI implemented (Phases 3-5).
 
 ## Requirements
 
@@ -50,7 +50,8 @@ app/                  # Next.js App Router pages and API routes
   api/chat/           # chat SSE endpoint
   api/chat/approval/  # write-approval endpoint
   api/health/         # health endpoint
-src/components/       # UI components (planned)
+src/components/       # chat shell and message/approval/draft cards
+src/lib/              # browser stream client, message reducer, entry points, prompts
 src/lib/ai/           # Copilot SDK client/session, MCP config, approvals, queue
 src/lib/http/         # request guards (origin, body, cookie) and SSE encoding
 src/types/            # shared types
@@ -68,7 +69,13 @@ Stream events are `data: <JSON>` frames: `text`, `status`, `confirmation` (`requ
 
 Permissions: only Azure DevOps MCP tools are enabled. Tools the server marks read-only are approved automatically, once per call. Every other Azure DevOps tool call emits a `confirmation` and waits for an explicit decision; it is denied on timeout (10 minutes), cancel or disconnect. All other permission kinds are rejected.
 
-Functional drafts: prompts that ask for functional tests or to generate, draft, create or design test cases request structured output `{ answer, testCases }`. The server validates it (answer up to 8000 characters; up to 30 cases; title up to 300; preconditions and expected result up to 1000; 1-20 steps of up to 1000 each; integer priority 1-4; story reference up to 100) and rejects malformed output with an `error` event. Valid cases get UUIDs and status `pending`; `expectedResults` becomes `expected` and story references are deduplicated into `storyIds`. A draft is never written to Azure DevOps; creating cases is a separate request that needs write approval.
+Functional drafts: prompts that ask for functional tests or to generate, draft, create or design test cases request structured output `{ answer, testCases }`. The server validates it (answer up to 8000 characters; up to 30 cases; title up to 300; preconditions and expected result up to 1000; 1-20 steps of up to 1000 each; integer priority 1-4; story reference up to 100) and rejects malformed output with an `error` event. Valid cases get UUIDs and status `pending`; `expectedResults` becomes `expected` and story references are deduplicated into `storyIds`. A draft is never written to Azure DevOps; creating cases is a separate request that needs write approval. Requests to create already selected, reviewed or drafted test cases are not treated as new draft requests.
+
+## Chat UI
+
+The home page is a client-side chat shell with a collapsible sidebar (a drawer below 760px), six testing-flow entry points (sanity checks, functional tests, regression, user manuals, how-to storyboards, reports) whose example prompt is sent as a normal message, recent conversations, and a composer (Enter sends, Shift+Enter adds a new line; voice and attachments are shown as unavailable). Responses stream with status, source and timestamps. Cancel, switching conversations, starting a new conversation and Restart abort the in-flight request and ignore late events; Restart gives the conversation a new ID, so the server starts a new session. Conversations are kept in memory only and are lost on reload.
+
+Approval cards send a one-time approve or deny to `/api/chat/approval`; cards that are no longer pending when a response ends are shown as inactive. Functional draft cards start with every case selected and support select/deselect, editing the first case title, rejecting the draft (local only) and creating the selected cases, which sends a new prompt with each case's title, story, priority, preconditions, steps and expected result and asks for the target Test Plan and Test Suite. The approval in the UI is not proof that Azure DevOps was changed; check the assistant's reported result.
 
 ## Limitations
 
