@@ -15,6 +15,7 @@ import {
   Mic,
   PanelLeftClose,
   Paperclip,
+  PlayCircle,
   RefreshCw,
   RotateCcw,
   Send,
@@ -33,6 +34,7 @@ import { applyStreamEvent, finalizeMessage, updateConfirmation, updatePayload } 
 import { MESSAGE_MAX_LENGTH, buildCreateSelectedCasesPrompt } from "../lib/test-case-prompt";
 import { MessageContent, sourceLabel, type FunctionalActions } from "./message-content";
 import { TestCasePicker } from "./test-case-picker";
+import { D365RunPanel } from "./d365-run-panel";
 
 const FLOW_ICONS: Record<Flow["id"], LucideIcon> = {
   sanity: ClipboardCheck,
@@ -78,6 +80,7 @@ export function AssistantShell() {
   const [pickerOpen, setPickerOpen] = useState(false);
   // Held for the later reviewed-execution phase; nothing runs from it yet.
   const [pickerSelection, setPickerSelection] = useState<PickerSelection | null>(null);
+  const [d365Open, setD365Open] = useState(false);
 
   const generationRef = useRef(0);
   const turnRef = useRef<ActiveTurn | null>(null);
@@ -420,6 +423,12 @@ export function AssistantShell() {
               </button>
             </p>
           ) : null}
+          {pickerSelection ? (
+            <button type="button" className="nav-item" onClick={() => setD365Open(true)}>
+              <PlayCircle size={16} aria-hidden="true" />
+              <span>Script and run in Dynamics 365</span>
+            </button>
+          ) : null}
         </section>
 
         <nav className="sidebar-section" aria-labelledby="flows-heading">
@@ -635,6 +644,9 @@ export function AssistantShell() {
       </main>
 
       <TestCasePicker open={pickerOpen} onClose={() => setPickerOpen(false)} onConfirm={setPickerSelection} />
+      {pickerSelection ? (
+        <D365RunPanel open={d365Open} selection={pickerSelection} onClose={() => setD365Open(false)} />
+      ) : null}
     </div>
   );
 }

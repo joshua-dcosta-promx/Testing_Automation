@@ -38,6 +38,7 @@
     "src/lib/conversation-engine.ts",
     "src/lib/flows.ts",
     "src/lib/picker-client.ts",
+    "src/lib/d365-client.ts",
     "src/lib/http/request-guards.ts",
     "src/lib/http/sse.ts",
     "src/lib/test-case-prompt.ts",

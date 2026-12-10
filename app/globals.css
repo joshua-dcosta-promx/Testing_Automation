@@ -730,6 +730,95 @@ textarea {
   gap: 8px;
 }
 
+/* ---------- Dynamics 365 scripts ---------- */
+
+.picker.d365-panel {
+  width: min(960px, 100%);
+}
+
+.d365-failures {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.d365-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0;
+  padding-left: 22px;
+}
+
+.d365-action {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.d365-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.d365-action select,
+.d365-action input {
+  padding: 5px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 13px;
+}
+
+.d365-action-row input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.d365-action-row input.d365-role {
+  flex: 0 1 110px;
+}
+
+.d365-description {
+  color: var(--text-muted);
+}
+
+.d365-approval {
+  flex: 1;
+  padding: 0;
+  font-size: 13px;
+}
+
+.d365-approval:hover {
+  background: transparent;
+}
+
+.d365-result.is-passed {
+  border-color: var(--success);
+  background: var(--success-soft);
+}
+
+.d365-result.is-failed {
+  border-color: #f1bbbc;
+  background: var(--danger-soft);
+}
+
+.d365-result.is-running {
+  border-color: var(--warning);
+  background: var(--warning-soft);
+}
+
+@media (max-width: 640px) {
+  .picker-footer:has(.d365-approval) {
+    flex-wrap: wrap;
+  }
+
+  .d365-approval {
+    flex-basis: 100%;
+  }
+}
+
 .spin {
   animation: picker-spin 1s linear infinite;
 }
