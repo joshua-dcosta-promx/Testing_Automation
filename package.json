@@ -17,6 +17,7 @@
   "dependencies": {
     "@azure-devops/mcp": "2.11.1",
     "@github/copilot-sdk": "^1.0.34",
+    "@modelcontextprotocol/sdk": "1.32.0",
     "lucide-react": "^0.468.0",
     "next": "^15.2.4",
     "react": "^19.0.0",
