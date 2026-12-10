@@ -17,8 +17,17 @@ const FUNCTIONAL_PATTERNS = [
   /\b(?:generate|generating|draft|drafting|create|creating|design|designing)\b[\s\S]{0,80}?\btest\s*cases?\b/i,
 ];
 
+/**
+ * Requests to create cases that were already drafted and reviewed (for example
+ * the UI's "create selected test cases" prompt) are ordinary chat turns that go
+ * through write approval, not requests for a new draft.
+ */
+const CREATE_REVIEWED_CASES_PATTERN =
+  /\b(?:create|creating|add|adding|save|saving)\b[\s\S]{0,60}?\b(?:selected|reviewed|drafted|approved)\s+test\s*cases?\b/i;
+
 /** True when the prompt asks for functional tests or for test cases to be drafted. */
 export function isFunctionalDraftRequest(message: string): boolean {
+  if (CREATE_REVIEWED_CASES_PATTERN.test(message)) return false;
   return FUNCTIONAL_PATTERNS.some((pattern) => pattern.test(message));
 }
 
