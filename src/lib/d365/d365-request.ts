@@ -7,6 +7,15 @@ export const D365_RUN_BODY_LIMIT_BYTES = 524_288;
 
 const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
+function isLoopbackAddress(value: string): boolean {
+  const address = value.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  return (
+    address === "::1" ||
+    /^127(\.\d{1,3}){3}$/.test(address) ||
+    /^::ffff:127(\.\d{1,3}){3}$/.test(address)
+  );
+}
+
 function asRecord(body: unknown): Record<string, unknown> {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     throw new HttpError(400, "Request body must be a JSON object.");
@@ -46,7 +55,10 @@ export function parseRunRequest(body: unknown, maxScripts: number): D365Script[]
 
 /**
  * Runs drive a browser on the machine hosting the app, so they are only
- * accepted when the app is reached through a loopback address.
+ * accepted when the app is reached through a loopback address. Next.js fills
+ * `x-forwarded-for` with the socket address, so loopback entries are allowed.
+ * Headers can be forged by a client that reaches the server directly; binding
+ * the server to 127.0.0.1 is the actual boundary.
  */
 export function assertLoopbackRequest(request: Request): void {
   const host = request.headers.get("host") ?? "";
@@ -56,7 +68,9 @@ export function assertLoopbackRequest(request: Request): void {
   } catch {
     hostname = "";
   }
-  if (!LOOPBACK_HOSTNAMES.has(hostname) || request.headers.has("x-forwarded-for") || request.headers.has("forwarded")) {
+  const forwardedFor = request.headers.get("x-forwarded-for");
+  const forwardedOk = forwardedFor === null || forwardedFor.split(",").every(isLoopbackAddress);
+  if (!LOOPBACK_HOSTNAMES.has(hostname) || !forwardedOk || request.headers.has("forwarded")) {
     throw new HttpError(403, "Test runs can only be started from this computer (http://localhost).");
   }
 }

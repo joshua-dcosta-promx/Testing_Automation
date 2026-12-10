@@ -189,6 +189,13 @@ test("assertLoopbackRequest only allows direct loopback requests", () => {
     assert.throws(() => assertLoopbackRequest(request(host)), HttpError, host);
   }
   assert.throws(() => assertLoopbackRequest(request("localhost:3000", { "x-forwarded-for": "10.0.0.1" })), HttpError);
+  assert.throws(
+    () => assertLoopbackRequest(request("localhost:3000", { "x-forwarded-for": "127.0.0.1, 10.0.0.1" })),
+    HttpError,
+  );
+  for (const address of ["127.0.0.1", "::1", "::ffff:127.0.0.1"]) {
+    assert.doesNotThrow(() => assertLoopbackRequest(request("localhost:3000", { "x-forwarded-for": address })), address);
+  }
   assert.throws(() => assertLoopbackRequest(request("localhost:3000", { forwarded: "for=10.0.0.1" })), HttpError);
 });
 
