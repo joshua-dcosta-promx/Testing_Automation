@@ -9,6 +9,7 @@ import {
   FlaskConical,
   History,
   LayoutList,
+  ListChecks,
   Menu,
   MessageSquarePlus,
   Mic,
@@ -25,11 +26,13 @@ import {
 } from "lucide-react";
 import type { ChatMessage, Conversation, Flow, FunctionalPayload } from "../types/chat";
 import type { ChatStreamEvent } from "../types/chat-stream";
+import type { PickerSelection } from "../types/picker";
 import { FLOWS } from "../lib/flows";
 import { conversationEngine, createId } from "../lib/conversation-engine";
 import { applyStreamEvent, finalizeMessage, updateConfirmation, updatePayload } from "../lib/chat-reducer";
 import { MESSAGE_MAX_LENGTH, buildCreateSelectedCasesPrompt } from "../lib/test-case-prompt";
 import { MessageContent, sourceLabel, type FunctionalActions } from "./message-content";
+import { TestCasePicker } from "./test-case-picker";
 
 const FLOW_ICONS: Record<Flow["id"], LucideIcon> = {
   sanity: ClipboardCheck,
@@ -72,6 +75,9 @@ export function AssistantShell() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
   const [atBottom, setAtBottom] = useState(true);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  // Held for the later reviewed-execution phase; nothing runs from it yet.
+  const [pickerSelection, setPickerSelection] = useState<PickerSelection | null>(null);
 
   const generationRef = useRef(0);
   const turnRef = useRef<ActiveTurn | null>(null);
@@ -397,6 +403,25 @@ export function AssistantShell() {
           <MessageSquarePlus size={16} aria-hidden="true" /> New conversation
         </button>
 
+        <section className="sidebar-section" aria-labelledby="picker-heading">
+          <h2 id="picker-heading" className="sidebar-heading">
+            <ListChecks size={14} aria-hidden="true" /> Azure DevOps test cases
+          </h2>
+          <button type="button" className="nav-item" onClick={() => setPickerOpen(true)}>
+            <ListChecks size={16} aria-hidden="true" />
+            <span>Pick test cases</span>
+          </button>
+          {pickerSelection ? (
+            <p className="picker-selection" role="status">
+              {pickerSelection.cases.length} case{pickerSelection.cases.length === 1 ? "" : "s"} selected from{" "}
+              {pickerSelection.suiteName} ({pickerSelection.project})
+              <button type="button" className="btn btn-ghost btn-small" onClick={() => setPickerSelection(null)}>
+                Clear
+              </button>
+            </p>
+          ) : null}
+        </section>
+
         <nav className="sidebar-section" aria-labelledby="flows-heading">
           <h2 id="flows-heading" className="sidebar-heading">
             <LayoutList size={14} aria-hidden="true" /> Testing flows
@@ -608,6 +633,8 @@ export function AssistantShell() {
           </p>
         </form>
       </main>
+
+      <TestCasePicker open={pickerOpen} onClose={() => setPickerOpen(false)} onConfirm={setPickerSelection} />
     </div>
   );
 }

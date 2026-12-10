@@ -263,6 +263,37 @@ test("service truncates case listings at the configured limit", async () => {
 });
 
 // ---------------------------------------------------------------------------
+// Browser fetch client
+// ---------------------------------------------------------------------------
+
+test("picker fetch client chunks step requests and surfaces server errors", async () => {
+  const { createPickerClient, PickerClientError } = require("../.test-build/src/lib/picker-client.js");
+  const bodies = [];
+  const client = createPickerClient(async (url, init) => {
+    assert.equal(url, "/api/picker");
+    assert.equal(init.credentials, "same-origin");
+    const body = JSON.parse(init.body);
+    bodies.push(body);
+    if (body.level === "plans") {
+      return new Response(JSON.stringify({ ok: false, code: "not_configured", error: "Set it." }), { status: 503 });
+    }
+    if (body.level === "suites") return new Response(JSON.stringify({ ok: true, level: "plans", items: [] }));
+    return new Response(
+      JSON.stringify({ ok: true, level: "steps", items: body.ids.map((id) => ({ id })) }),
+    );
+  });
+  const ids = Array.from({ length: 450 }, (_, index) => index + 1);
+  const details = await client.getCaseDetails("P", ids);
+  assert.equal(details.length, 450);
+  assert.deepEqual(bodies.map((body) => body.ids.length), [200, 200, 50]);
+  await assert.rejects(
+    client.listPlans("P"),
+    (error) => error instanceof PickerClientError && error.code === "not_configured" && error.status === 503,
+  );
+  await assert.rejects(client.listSuites("P", 1), (error) => error.code === "unexpected_response");
+});
+
+// ---------------------------------------------------------------------------
 // Real MCP client against the local fake server (loopback stdio only)
 // ---------------------------------------------------------------------------
 
