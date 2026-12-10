@@ -1,5 +1,5 @@
 import { getCopilotAuthSummary } from "@/lib/ai/copilot-client";
-import { readAdoMcpSettings } from "@/lib/ai/mcp-config";
+import { readAdoMcpSettings, resolveAdoMcpEntry } from "@/lib/ai/mcp-config";
 import { jsonResponse } from "@/lib/http/request-guards";
 
 export const runtime = "nodejs";
@@ -13,6 +13,7 @@ export async function GET(): Promise<Response> {
   let adoConfiguration: "valid" | "invalid";
   try {
     readAdoMcpSettings();
+    resolveAdoMcpEntry();
     adoConfiguration = "valid";
   } catch {
     adoConfiguration = "invalid";

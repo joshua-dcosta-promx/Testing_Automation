@@ -1,10 +1,12 @@
+import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { MCPStdioServerConfig } from "@github/copilot-sdk";
 
 export const ADO_MCP_SERVER_NAME = "azure-devops";
-// Not pinned by the lockfile; pin and validate before reproducible deployments.
-export const ADO_MCP_PACKAGE = "@azure-devops/mcp@latest";
+// Pinned in package.json/package-lock.json; launched from node_modules, never downloaded at runtime.
+export const ADO_MCP_PACKAGE = "@azure-devops/mcp";
+const ADO_MCP_ENTRY = ["node_modules", "@azure-devops", "mcp", "dist", "index.js"];
 export const ADO_MCP_DOMAINS = [
   "core",
   "work-items",
@@ -56,13 +58,25 @@ export function readAdoMcpSettings(env: Env = process.env): AdoMcpSettings {
   return { organization, authentication: rawMode as AdoAuthenticationMode };
 }
 
-export function buildAdoMcpServerConfig(settings: AdoMcpSettings): MCPStdioServerConfig {
+export function resolveAdoMcpEntry(projectRoot: string = process.cwd()): string {
+  const entry = path.join(projectRoot, ...ADO_MCP_ENTRY);
+  if (!existsSync(entry)) {
+    throw new ConfigurationError(
+      `${ADO_MCP_PACKAGE} is not installed. Run "npm ci" to install the pinned version.`,
+    );
+  }
+  return entry;
+}
+
+export function buildAdoMcpServerConfig(
+  settings: AdoMcpSettings,
+  entry: string = resolveAdoMcpEntry(),
+): MCPStdioServerConfig {
   return {
     type: "stdio",
-    command: "npx",
+    command: process.execPath,
     args: [
-      "-y",
-      ADO_MCP_PACKAGE,
+      entry,
       settings.organization,
       "--domains",
       ...ADO_MCP_DOMAINS,

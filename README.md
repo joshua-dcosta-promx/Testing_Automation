@@ -41,7 +41,7 @@ See `.env.example`. It contains placeholders only; never commit real values.
 | `COPILOT_DATA_DIR` | Optional private directory for SDK runtime data |
 | `NODE_ENV` | Framework environment |
 
-The Azure DevOps MCP server is launched via `npx @azure-devops/mcp@latest`. This version is not pinned by the lockfile; pin and validate it for reproducible deployments.
+The Azure DevOps MCP server (`@azure-devops/mcp`) is an exact-pinned dependency in `package.json` and `package-lock.json`. The app launches the installed copy from `node_modules` with the current Node.js binary; nothing is downloaded at runtime. Upgrade it deliberately and re-validate.
 
 ## Project structure
 
